@@ -1,0 +1,50 @@
+/* Data + auth layer (no server). Content lives in localStorage; "Export" produces content.json to publish. */
+const Store=(()=>{
+const SCHEMA=[ // [group,key,label,type,default]
+["Brand & SEO","logo","Logo text","text","BISHAL"],["Brand & SEO","logo_image","Logo image (opening screen + navbar)","image",""],["Brand & SEO","loader_name","Name on opening screen","text","Bishal Kumar Das"],["Brand & SEO","site_title","Browser title","text","Bishal Kumar Das – Web Developer & Computer Engineering Student"],
+["Brand & SEO","meta_desc","Meta description","textarea","Portfolio of Bishal Kumar Das, a Computer Engineering student at IOE, Tribhuvan University, building clean, responsive websites."],["Brand & SEO","nav_cta","Nav button text","text","Let's Talk"],
+["Hero","hero_label","Small label","text","Second year Computer Engineering student · IOE, TU"],["Hero","hero_name","Main heading","text","Hi, I'm Bishal Kumar Das."],["Hero","hero_title","Supporting heading","text","Engineering Ideas into Digital Experiences."],
+["Hero","typing","Typing phrases (one per line)","textarea","Website Developer\nFrontend Developer\nProblem Solver\nComputer Engineering Student"],
+["Hero","hero_desc","Description","textarea","I'm a Computer Engineering student at Tribhuvan University with a passion for website development, creative problem-solving and modern technology. I build clean, responsive and user-friendly digital experiences."],
+["Hero","btn1","Primary button","text","Explore My Work"],["Hero","btn2","Secondary button","text","Contact Me"],["Hero","status","Status text","text","Available for Projects"],["Hero","profile_image","Profile picture","image",""],
+["About","about_heading","Heading","text","About Me"],["About","about_text","About text","textarea","I enjoy exploring technology and transforming ideas into practical digital solutions. My interests include web development, programming, UI design and building useful applications. I continuously learn new technologies and improve my development skills."],
+["About","edu","Education","text","Computer Engineering"],["About","inst","Institution","text","Institute of Engineering (IOE)"],["About","univ","University","text","Tribhuvan University"],["About","level","Current level","text","Second Year"],["About","location","Location","text","Nepal"],
+["Section headings","skills_heading","Skills heading","text","Technical Skills"],["Section headings","skills_sub","Skills subtext","text","The tools I use to build for the web."],
+["Section headings","projects_heading","Projects heading","text","Featured Projects"],["Section headings","projects_sub","Projects subtext","text","A few things I've built and am building."],
+["Section headings","services_heading","Services heading","text","Services"],["Section headings","services_sub","Services subtext","text","How I can help your business or personal brand online."],
+["Contact","contact_heading","Heading","text","Let's Build Something Together."],["Contact","contact_sub","Subtext","text","Have a project in mind? Send a message and I'll reply soon."],
+["Contact","contact_email","Your email (messages open in the visitor's mail app if no form endpoint)","text",""],["Contact","form_endpoint","Form endpoint URL (Formspree / Web3Forms – optional, sends messages straight to your inbox)","text",""],
+["Social links","github","GitHub URL","text",""],["Social links","facebook","Facebook URL","text",""],["Social links","linkedin","LinkedIn URL","text",""],["Social links","instagram","Instagram URL","text",""],
+["Footer","footer","Footer text","text","Designed & built by Bishal Kumar Das."]];
+const defaults=()=>({s:Object.fromEntries(SCHEMA.map(x=>[x[1],x[4]])),
+skills:["Python","HTML5","CSS3","JavaScript"].map((name,i)=>({id:i+1,name,category:"Programming & Development",level:0,position:i})),
+projects:[["Project One (sample)","Placeholder project. Replace this from the admin dashboard with your real work.","HTML, CSS, JavaScript"],["Project Two (sample)","A responsive web app concept. Edit the description, add images and links in admin.","JavaScript, CSS"],["Project Three (sample)","Another placeholder to show how your projects will look to clients.","HTML, CSS"]].map((p,i)=>({id:i+1,title:p[0],description:p[1],tech:p[2],image:"",live_url:"",github_url:"",position:i})),
+services:[["Website Development","Fast, modern websites built from scratch.","code"],["Responsive Website Design","Layouts that look great on phone, tablet and desktop.","monitor"],["Frontend Development","Clean HTML, CSS and JavaScript interfaces.","layout"],["Personal Portfolio Websites","Stand out with a site that shows your work.","user"],["Business Website Development","Professional presence for your business.","briefcase"],["Website UI Improvement","Refresh an existing site's look and usability.","sparkles"]].map((p,i)=>({id:i+1,title:p[0],description:p[1],icon:p[2],position:i}))});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl=u=>/^https?:\/\//i.test(u||'')?u:'';
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function hash(pw,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);return hex(await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations:200000,hash:'SHA-256'},k,256))}
+const unhex=h=>Uint8Array.from(h.match(/../g),x=>parseInt(x,16));
+/* Default admin password is stored only as a salted hash. Change it in Admin > Account. */
+try{if(!localStorage.getItem('pf_auth'))localStorage.setItem('pf_auth','{"salt":"e3c753f06194c86dcaca08facd4da5fe","h":"16e7208b5c2f555c39f64a6221e3b921ab7e63819ba184363ebfefb2dfe27dcf"}')}catch{}
+const Auth={has:()=>!!localStorage.getItem('pf_auth'),
+ async set(pw){const salt=crypto.getRandomValues(new Uint8Array(16));localStorage.setItem('pf_auth',JSON.stringify({salt:hex(salt),h:await hash(pw,salt)}))},
+ async check(pw){const L=+localStorage.getItem('pf_lock')||0;if(Date.now()<L)throw Error('Too many attempts. Wait a minute.');const a=JSON.parse(localStorage.getItem('pf_auth')),ok=await hash(pw,unhex(a.salt))===a.h;
+  if(ok){localStorage.removeItem('pf_fails');sessionStorage.setItem('pf_admin','1')}else{const n=(+localStorage.getItem('pf_fails')||0)+1;localStorage.setItem('pf_fails',n);if(n>=5){localStorage.setItem('pf_lock',Date.now()+60000);localStorage.setItem('pf_fails',0)}}return ok},
+ ok:()=>sessionStorage.getItem('pf_admin')==='1',out:()=>sessionStorage.removeItem('pf_admin')};
+
+/* Built-in sample project artwork (SVG mockups). Replace with real screenshots from the admin. */
+const art=(i,L)=>{const W=L?'#0b1620':'#fff',C=L?'#0891b2':'#22d3ee',C2=L?'#2563eb':'#3b82f6',BG=L?'#f4f8fb':'#070b10',PN=L?'#e6edf3':'#0f1720',R=(x,y,w,h,f=C,o=.2,rx=6)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${f}" opacity="${o}"/>`,
+ head=`<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${C}"/><stop offset="1" stop-color="${C2}"/></linearGradient></defs><rect width="600" height="340" fill="${BG}"/>`,
+ bar=R(0,0,600,34,PN,1,0)+'<circle cx="18" cy="17" r="5" fill="#ff5f57"/><circle cx="36" cy="17" r="5" fill="#febc2e"/><circle cx="54" cy="17" r="5" fill="#28c840"/>'+R(90,9,300,16,W,.07,8);
+ let b='';
+ if(i%3===0)b=R(40,70,250,18,W,.85)+R(40,98,190,18,W,.85)+R(40,134,260,8,W,.25)+R(40,150,220,8,W,.25)+R(40,185,110,34,'url(#g)',1,17)+R(162,185,100,34,W,.08,17)+'<circle cx="440" cy="150" r="92" fill="url(#g)" opacity=".3"/><circle cx="440" cy="150" r="60" fill="url(#g)" opacity=".5"/><circle cx="440" cy="150" r="26" fill="#fff" opacity=".85"/>'+[40,205,370].map(x=>R(x,252,160,64,W,.06,10)+R(x+14,266,70,8,C,.7)+R(x+14,284,110,6,W,.2)).join('');
+ else if(i%3===1)b=R(0,34,110,306,PN,1,0)+[56,82,108,134].map((y,k)=>R(16,y,k?60+k*4:80,10,k?W:C,k?.22:.8)).join('')+[130,260,390].map((x,k)=>R(x,54,120,66,W,.06,10)+R(x+12,66,40,6,W,.3)+R(x+12,82,70,16,'url(#g)',.9,4)).join('')+R(130,136,380,184,W,.05,12)+[40,70,55,100,80,125,95,140].map((h,k)=>R(150+k*44,300-h,28,h,'url(#g)',.85,5)).join('')+'<polyline points="150,260 194,230 238,245 282,190 326,210 370,170 414,190 458,150" fill="none" stroke="'+W+'" stroke-width="2.5" opacity=".8"/>'+R(530,54,50,266,W,.04,10);
+ else b=[[150,52,130,262],[320,72,130,242]].map(([x,y,w,h],k)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="22" fill="${PN}" stroke="${C}" stroke-opacity=".5" stroke-width="2"/>`+R(x+46,y+10,38,6,W,.2,3)+R(x+14,y+34,w-28,60,'url(#g)',k?.55:.9,12)+R(x+14,y+106,w-28,10,W,.35,5)+R(x+14,y+124,w-60,8,W,.18,4)+R(x+14,y+148,(w-34)/2,50,W,.07,10)+R(x+(w-34)/2+20,y+148,(w-34)/2,50,W,.07,10)+R(x+14,y+h-52,w-28,32,C,.85,16)).join('')+'<circle cx="80" cy="90" r="28" fill="url(#g)" opacity=".25"/><circle cx="520" cy="260" r="44" fill="url(#g)" opacity=".22"/>';
+ const bgi=i%3===2?'':bar;return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 340">${head}${bgi}${b}</svg>`)};
+async function load(){let d;try{d=JSON.parse(localStorage.getItem('pf_data'))}catch{}
+ if(!d)try{const r=await fetch('content.json',{cache:'no-cache'});if(r.ok)d=await r.json()}catch{}
+ d=d||defaults();const b=defaults();d.s={...b.s,...d.s};['skills','projects','services'].forEach(k=>d[k]=d[k]||b[k]);return d}
+const save=d=>{try{localStorage.setItem('pf_data',JSON.stringify(d));return true}catch{alert('Browser storage is full. Use smaller images.');return false}};
+const img=(file,max)=>new Promise((ok,no)=>{if(!/^image\//.test(file.type))return no('Choose an image file.');const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const k=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/webp',.82))};i.onerror=()=>no('Unreadable image.');i.src=r.result};r.readAsDataURL(file)});
+return{art,SCHEMA,defaults,esc,safeUrl,Auth,load,save,img}})();

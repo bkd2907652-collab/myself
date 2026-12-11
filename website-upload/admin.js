@@ -1,0 +1,33 @@
+(async()=>{if(!Store.Auth.ok()){location.replace('index.html?login=1');return}
+const $=(s,r=document)=>r.querySelector(s),{esc}=Store;let d=await Store.load();
+const toast=(m,bad)=>{const t=$('#toast');t.textContent=m;t.className='show'+(bad?' bad':'');clearTimeout(t._t);t._t=setTimeout(()=>t.className='',3000)};
+const persist=()=>Store.save(d);
+const field=(k,l,t,v='')=>`<label class="${t==='textarea'||t==='image'?'full':''}">${esc(l)}${t==='textarea'?`<textarea name="${k}" rows="4">${esc(v)}</textarea>`:t==='image'?`<div class="up">${v?`<img src="${esc(v)}" alt="">`:''}<input type="file" accept="image/*" data-up="${k}"><input type="hidden" name="${k}" value="${esc(v)}"></div>`:`<input name="${k}" type="${t==='number'?'number':'text'}" value="${esc(v)}">`}</label>`;
+const bindUp=(root,max)=>root.querySelectorAll('[data-up]').forEach(i=>i.onchange=async()=>{if(!i.files[0])return;try{const u=await Store.img(i.files[0],max);i.parentNode.querySelector('[type=hidden]').value=u;let im=i.parentNode.querySelector('img');if(!im){im=new Image();i.parentNode.prepend(im)}im.src=u;toast('Image ready. Save to apply.')}catch(e){toast(e,1)}});
+const R={projects:{cols:['title','tech','position'],f:[['title','Title','text'],['description','Description','textarea'],['tech','Technologies (comma separated)','text'],['image','Thumbnail','image'],['live_url','Live demo URL (https://…)','text'],['github_url','GitHub URL (https://…)','text'],['position','Order','number']]},
+skills:{cols:['name','category','level'],f:[['name','Skill','text'],['category','Category','text'],['level','Proficiency % (0 = hide bar)','number'],['position','Order','number']]},
+services:{cols:['title','icon','description'],f:[['title','Title','text'],['description','Description','textarea'],['icon','Icon: code, layout, monitor, user, briefcase, sparkles','text'],['position','Order','number']]}};
+const tabs=['Site content','Projects','Skills','Services','Publish & backup','Account'],app=$('#app'),nav=$('#tabs');
+nav.innerHTML=tabs.map(t=>`<button data-t="${t}">${t}</button>`).join('');nav.onclick=e=>e.target.dataset.t&&go(e.target.dataset.t);
+$('#out').onclick=()=>{Store.Auth.out();location.href='index.html'};$('#th').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;localStorage.setItem('theme',t)};
+const fd=f=>Object.fromEntries(new FormData(f));
+const url=v=>!v||/^https?:\/\//i.test(v);
+async function go(t){nav.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));app.innerHTML=`<h1>${t}</h1><div id="v"></div>`;const v=$('#v');
+if(t==='Site content'){const groups=[...new Set(Store.SCHEMA.map(x=>x[0]))];v.innerHTML=`<form>${groups.map(g=>`<div class="card glass"><h3>${esc(g)}</h3><div class="fg">${Store.SCHEMA.filter(x=>x[0]===g).map(x=>field(x[1],x[2],x[3],d.s[x[1]])).join('')}</div></div>`).join('')}<button class="btn glow" style="margin-top:20px">Save changes</button></form>`;const f=$('form',v);bindUp(f,700);
+ f.onsubmit=e=>{e.preventDefault();const n=fd(f);for(const k of['github','facebook','linkedin','instagram','form_endpoint'])if(!url(n[k]))return toast(k+' must start with https://',1);Object.assign(d.s,n);if(persist())toast('Saved')}}
+else if(R[t.toLowerCase()]){const k=t.toLowerCase(),c=R[k],load=()=>{const rows=[...d[k]].sort((a,b)=>a.position-b.position);v.innerHTML=`<button class="btn glow sm" id="add">Add new</button><div class="card glass"><table><tr>${c.cols.map(x=>`<th>${x}</th>`).join('')}<th></th></tr>${rows.map(r=>`<tr>${c.cols.map(x=>`<td>${esc(r[x])}</td>`).join('')}<td><button class="btn ghost sm" data-e="${r.id}">Edit</button><button class="btn ghost sm" data-d="${r.id}">Delete</button></td></tr>`).join('')||'<tr><td>Nothing here yet. Add your first item.</td></tr>'}</table></div>`;
+ const edit=(r={})=>{v.innerHTML=`<form class="card glass"><div class="fg">${c.f.map(([a,l,ty])=>field(a,l,ty,r[a])).join('')}</div><div class="row"><button class="btn glow">Save</button><button type="button" class="btn ghost" id="cn">Cancel</button></div></form>`;const f=$('form',v);bindUp(f,900);$('#cn').onclick=load;
+  f.onsubmit=e=>{e.preventDefault();const n=fd(f);if(!(n.title||n.name||'').trim())return toast('A title/name is required.',1);if(!url(n.live_url)||!url(n.github_url))return toast('Links must start with https://',1);
+   ['position','level'].forEach(x=>{if(x in n)n[x]=Math.max(0,Math.min(x==='level'?100:9999,parseInt(n[x])||0))});
+   if(r.id)Object.assign(r,n);else d[k].push({id:Date.now(),...n});if(persist()){toast('Saved');load()}}};
+ $('#add').onclick=()=>edit({position:d[k].length});v.onclick=e=>{const b=e.target;if(b.dataset.e)edit(d[k].find(r=>r.id==b.dataset.e));if(b.dataset.d&&confirm('Delete this item permanently?')){d[k]=d[k].filter(r=>r.id!=b.dataset.d);persist();toast('Deleted');load()}}};load()}
+else if(t==='Publish & backup'){v.innerHTML=`<div class="card glass"><h3>How your edits go live</h3><p class="muted">Edits are saved in this browser only. To show them to visitors: click <b>Export content.json</b> and put the file next to index.html on your host (GitHub Pages, Netlify, etc.). Visitors then load it automatically.</p>
+<div class="row" style="margin-top:16px"><button class="btn glow" id="ex">Export content.json</button><label class="btn ghost" style="margin:0;cursor:pointer">Import file<input type="file" accept=".json" id="im" hidden></label><button class="btn ghost" id="rs">Reset to defaults</button></div></div>`;
+ $('#ex').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));a.download='content.json';a.click()};
+ $('#im').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text());if(!j.s)throw 0;d=j;persist();toast('Imported')}catch{toast('Not a valid content.json',1)}};
+ $('#rs').onclick=()=>{if(confirm('Discard all edits in this browser?')){localStorage.removeItem('pf_data');location.reload()}}}
+else{v.innerHTML=`<form class="card glass"><label>Current password<input type="password" name="c" autocomplete="current-password"></label><label>New password (min 6 characters)<input type="password" name="n" autocomplete="new-password"></label><button class="btn glow">Change password</button></form>`;
+ $('form',v).onsubmit=async e=>{e.preventDefault();const x=fd(e.target),a=localStorage.getItem('pf_auth');localStorage.setItem('pf_fails',0);if(x.n.length<6)return toast('New password needs 6+ characters.',1);
+  localStorage.removeItem('pf_lock');const keep=a;if(!(await Store.Auth.check(x.c))){return toast('Current password is wrong.',1)}await Store.Auth.set(x.n);e.target.reset();toast('Password changed')}}}
+go('Site content');
+})();
